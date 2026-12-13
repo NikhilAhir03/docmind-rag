@@ -24,8 +24,9 @@ Rules:
 
 /** Repeated right after the question: models (especially small ones) follow it far more reliably there. */
 export const ANSWER_INSTRUCTION =
-  'Answer using only the sources above. After each fact, write the number of its source in square brackets, ' +
-  `for example [1]. If the sources do not contain the answer, reply exactly: "${NOT_FOUND_ANSWER}"`;
+  'Answer the question in full sentences, using only the sources above. ' +
+  'Put the source number in square brackets right after each fact, for example: "The office opens at 9:00 [2]." ' +
+  `If the sources do not contain the answer, reply exactly: "${NOT_FOUND_ANSWER}"`;
 
 export function toSources(chunks: RetrievedChunk[], names: Map<number, string>): Source[] {
   return chunks.map((c, i) => ({

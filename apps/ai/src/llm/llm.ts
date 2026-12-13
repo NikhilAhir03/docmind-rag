@@ -185,7 +185,7 @@ export class LocalExtractiveChat implements LlmProvider {
 
   async *stream(messages: ChatMessage[], _opts: { maxTokens: number; signal?: AbortSignal }) {
     const user = messages.filter((m) => m.role === 'user').at(-1)?.content ?? '';
-    const question = /QUESTION:\s*([\s\S]*?)(?:\n\nAnswer using only|$)/.exec(user)?.[1]?.trim() ?? user;
+    const question = /QUESTION:\s*([\s\S]*?)(?:\n\nAnswer the question in full sentences|$)/.exec(user)?.[1]?.trim() ?? user;
     const sources = [...user.matchAll(/\[(\d+)\][^\n]*\n([\s\S]*?)(?=\n\[\d+\][^\n]*\n|\n\nQUESTION:|$)/g)].map(
       (m) => ({ n: Number(m[1]), text: m[2].trim() }),
     );
