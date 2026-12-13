@@ -6,8 +6,10 @@ use App\Enums\DocumentStatus;
 use App\Jobs\ProcessDocument;
 use App\Models\Document;
 use App\Models\User;
+use App\Services\Signer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -23,6 +25,9 @@ class DocumentTest extends TestCase
         config(['filesystems.default' => 's3']);
         Storage::fake('s3');
         Queue::fake();
+        config(['ai.url' => 'http://ai.test', 'ai.secret' => 'shared-secret']);
+        Http::preventStrayRequests();
+        Http::fake(['ai.test/*' => Http::response(['deleted' => 3])]);
     }
 
     public function test_user_can_upload_a_pdf_and_it_is_queued_for_processing(): void
@@ -80,6 +85,35 @@ class DocumentTest extends TestCase
 
         Storage::disk('s3')->assertMissing($document->storage_path);
         $this->assertModelMissing($document);
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+            && $request->url() === "http://ai.test/documents/{$document->id}/chunks"
+            && (new Signer('shared-secret'))->verify(
+                $request->header(Signer::TIMESTAMP_HEADER)[0] ?? null,
+                $request->header(Signer::SIGNATURE_HEADER)[0] ?? null,
+                '',
+            ));
+    }
+
+    public function test_delete_still_works_when_the_ai_service_is_down(): void
+    {
+        Http::fake(['ai.test/*' => Http::response('down', 503)]);
+        $document = Document::factory()->create(['storage_disk' => 's3']);
+        Sanctum::actingAs($document->user);
+
+        $this->deleteJson("/api/documents/{$document->id}")->assertNoContent();
+        $this->assertModelMissing($document);
+    }
+
+    public function test_document_limit_per_user(): void
+    {
+        config(['ai.limits.max_documents' => 2]);
+        $user = User::factory()->create();
+        Document::factory()->count(2)->for($user)->create();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/documents', [
+            'file' => UploadedFile::fake()->create('third.pdf', 10, 'application/pdf'),
+        ])->assertUnprocessable()->assertJsonPath('message', 'You can keep up to 2 documents. Delete one to upload another.');
     }
 
     public function test_documents_require_authentication(): void

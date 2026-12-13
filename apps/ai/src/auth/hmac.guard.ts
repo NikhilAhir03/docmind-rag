@@ -1,13 +1,14 @@
 import {
   CanActivate,
   ExecutionContext,
+  Inject,
   Injectable,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
+import { APP_CONFIG, type AppConfig } from '../config/app-config.js';
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verify } from './hmac.js';
 
 /** Only lets through requests signed by Laravel with AI_SERVICE_SECRET. */
@@ -15,12 +16,12 @@ import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verify } from './hmac.js';
 export class HmacGuard implements CanActivate {
   private readonly logger = new Logger(HmacGuard.name);
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<RawBodyRequest<Request>>();
     const result = verify(
-      this.config.get<string>('AI_SERVICE_SECRET', ''),
+      this.config.serviceSecret,
       req.header(TIMESTAMP_HEADER),
       req.header(SIGNATURE_HEADER),
       req.rawBody ?? Buffer.alloc(0),

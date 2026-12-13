@@ -10,38 +10,68 @@ jobs:
     name: AI service (NestJS)
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/ai } }
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: docmind_test
+          POSTGRES_USER: docmind
+          POSTGRES_PASSWORD: docmind
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U docmind -d docmind_test"
+          --health-interval 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://docmind:docmind@localhost:5432/docmind_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: apps/ai/package-lock.json }
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - run: npm run test:e2e
+      - name: End-to-end tests (real pgvector)
+        run: npm run test:e2e
+      - name: Retrieval evaluation (local providers)
+        run: npm run eval -- --out ../../eval/results/ci-local.json
+      - uses: actions/upload-artifact@v5
+        with: { name: eval-results, path: eval/results/ci-local.json }
 
   web:
     name: Web (React)
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/web } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - run: npm ci
       - run: npm run build
+      - run: npm test
 
   laravel:
     name: API (Laravel)
     runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/laravel } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
-        with: { php-version: '8.3', extensions: 'pdo_sqlite, pdo_pgsql, redis' }
-      - name: Bootstrap Laravel skeleton (skipped once committed)
-        run: ./scripts/bootstrap-laravel.sh
+        with: { php-version: '8.3', extensions: 'pdo_sqlite, pdo_pgsql, redis', coverage: none }
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
       - name: Run tests
-        working-directory: apps/laravel
+        run: php artisan test --log-junit junit.xml
+      - name: Test summary
+        if: always()
         run: |
-          cp -n .env.example .env
-          php artisan key:generate
-          php artisan test
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET, os
+          if not os.path.exists('junit.xml'):
+              print('No junit.xml produced'); raise SystemExit
+          cases = list(ET.parse('junit.xml').iter('testcase'))
+          failed = [c for c in cases if c.find('failure') is not None or c.find('error') is not None]
+          print(f"### Laravel tests: {len(cases) - len(failed)}/{len(cases)} passed\n")
+          for c in failed:
+              node = c.find('failure') if c.find('failure') is not None else c.find('error')
+              print(f"- **{c.get('class')}::{c.get('name')}**\n```\n{(node.text or '')[:1500]}\n```")
+          EOF

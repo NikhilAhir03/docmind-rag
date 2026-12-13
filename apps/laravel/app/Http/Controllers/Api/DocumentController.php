@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\DocumentResource;
 use App\Jobs\ProcessDocument;
 use App\Models\Document;
+use App\Services\AiServiceClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class DocumentController extends Controller
 {
@@ -19,7 +22,7 @@ class DocumentController extends Controller
         $documents = $request->user()
             ->documents()
             ->latest()
-            ->paginate(20);
+            ->paginate(50);
 
         return DocumentResource::collection($documents);
     }
@@ -27,13 +30,20 @@ class DocumentController extends Controller
     public function store(Request $request): JsonResponse
     {
         $extensions = implode(',', array_keys(Document::SUPPORTED_TYPES));
+        $user = $request->user();
 
         $request->validate([
             'file' => ['required', 'file', 'max:'.config('ai.max_upload_kb'), "mimes:{$extensions}", "extensions:{$extensions}"],
         ]);
 
+        $limit = (int) config('ai.limits.max_documents');
+        if ($limit > 0 && $user->documents()->count() >= $limit) {
+            return response()->json([
+                'message' => "You can keep up to {$limit} documents. Delete one to upload another.",
+            ], 422);
+        }
+
         $file = $request->file('file');
-        $user = $request->user();
         $disk = config('filesystems.default');
         $extension = strtolower($file->getClientOriginalExtension());
 
@@ -61,12 +71,19 @@ class DocumentController extends Controller
         return new DocumentResource($document);
     }
 
-    public function destroy(Request $request, Document $document): Response
+    public function destroy(Request $request, Document $document, AiServiceClient $ai): Response
     {
         $this->ensureOwner($request, $document);
 
+        try {
+            $ai->deleteChunks($document);
+        } catch (Throwable $e) {
+            // Orphaned chunks are harmless (search is always filtered by document id),
+            // so don't block the user's delete on it.
+            Log::warning('Could not delete chunks', ['document_id' => $document->id, 'error' => $e->getMessage()]);
+        }
+
         Storage::disk($document->storage_disk)->delete($document->storage_path);
-        // Week 2: also ask the AI service to delete this document's chunks.
         $document->delete();
 
         return response()->noContent();
