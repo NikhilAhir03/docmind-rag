@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ai:
+    name: AI service (NestJS)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/ai } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/ai/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:e2e
+
+  web:
+    name: Web (React)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+
+  laravel:
+    name: API (Laravel)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: 'pdo_sqlite, pdo_pgsql, redis' }
+      - name: Bootstrap Laravel skeleton (skipped once committed)
+        run: ./scripts/bootstrap-laravel.sh
+      - name: Run tests
+        working-directory: apps/laravel
+        run: |
+          cp -n .env.example .env
+          php artisan key:generate
+          php artisan test

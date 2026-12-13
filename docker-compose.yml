@@ -1,0 +1,102 @@
+name: docmind
+
+x-laravel-env: &laravel-env
+  APP_URL: http://localhost:8000
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_DATABASE: docmind
+  DB_USERNAME: docmind
+  DB_PASSWORD: docmind
+  REDIS_HOST: redis
+  QUEUE_CONNECTION: redis
+  CACHE_STORE: redis
+  FILESYSTEM_DISK: s3
+  AWS_ACCESS_KEY_ID: docmind
+  AWS_SECRET_ACCESS_KEY: docmind-secret
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_BUCKET: docmind
+  AWS_ENDPOINT: http://minio:9000
+  AWS_USE_PATH_STYLE_ENDPOINT: "true"
+  AI_SERVICE_URL: http://ai:3000
+  AI_SERVICE_SECRET: ${AI_SERVICE_SECRET:-local-dev-secret-change-me}
+  AI_CALLBACK_BASE_URL: http://laravel:8000
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: docmind
+      POSTGRES_USER: docmind
+      POSTGRES_PASSWORD: docmind
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docmind -d docmind"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: docmind
+      MINIO_ROOT_PASSWORD: docmind-secret
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on: [minio]
+    entrypoint: >
+      sh -c "until mc alias set local http://minio:9000 docmind docmind-secret; do sleep 1; done;
+             mc mb --ignore-existing local/docmind"
+
+  ai:
+    build: ./apps/ai
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgres://docmind:docmind@postgres:5432/docmind
+      AI_SERVICE_SECRET: ${AI_SERVICE_SECRET:-local-dev-secret-change-me}
+      EMBEDDING_DIMENSIONS: "1536"
+    ports: ["3000:3000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  laravel:
+    build: ./apps/laravel
+    environment: *laravel-env
+    ports: ["8000:8000"]
+    volumes: [./apps/laravel:/app]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      minio-init: { condition: service_completed_successfully }
+
+  queue:
+    build: ./apps/laravel
+    environment:
+      <<: *laravel-env
+      CONTAINER_ROLE: queue
+    volumes: [./apps/laravel:/app]
+    depends_on: [laravel, ai]
+
+  web:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm run dev"
+    environment:
+      VITE_PROXY_TARGET: http://laravel:8000
+    ports: ["5173:5173"]
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+    depends_on: [laravel]
+
+volumes:
+  pgdata:
+  miniodata:

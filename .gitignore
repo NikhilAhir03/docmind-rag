@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+
+# Laravel
+apps/laravel/vendor/
+apps/laravel/storage/*.key
+apps/laravel/.phpunit.result.cache
