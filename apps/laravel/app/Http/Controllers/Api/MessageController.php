@@ -136,6 +136,11 @@ class MessageController extends Controller
             return;
         }
 
+        // The AI service may add citations after streaming (for models that forget them).
+        if (is_string($done['final_answer'] ?? null) && $done['final_answer'] !== '') {
+            $answer = $done['final_answer'];
+        }
+
         $inputTokens = (int) ($done['usage']['input_tokens'] ?? 0);
         $outputTokens = (int) ($done['usage']['output_tokens'] ?? 0);
 
@@ -154,6 +159,7 @@ class MessageController extends Controller
         $this->emit('done', [
             'question_id' => $question->id,
             'message_id' => $reply->id,
+            'content' => $reply->content,
             'citations' => $reply->citations,
             'usage' => [
                 'provider' => $reply->provider,

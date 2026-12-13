@@ -93,7 +93,7 @@ export function Chat({ conversationId, initialQuestion, onAsked }: Props) {
               {
                 id: result.message_id,
                 role: 'assistant',
-                content: finished.content.trim(),
+                content: (result.content ?? finished.content).trim(),
                 citations: result.citations.length ? result.citations : sources,
                 usage: result.usage,
                 created_at: new Date().toISOString(),

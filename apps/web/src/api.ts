@@ -118,7 +118,7 @@ type AuthResponse = { token: string; user: User }
 export type AskHandlers = {
   onSources?: (sources: Citation[]) => void
   onToken: (text: string) => void
-  onDone: (result: { message_id: number; citations: Citation[]; usage: MessageUsage }) => void
+  onDone: (result: { message_id: number; content?: string; citations: Citation[]; usage: MessageUsage }) => void
   onError: (message: string) => void
 }
 

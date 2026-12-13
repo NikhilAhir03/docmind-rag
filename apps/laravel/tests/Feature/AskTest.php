@@ -47,7 +47,7 @@ class AskTest extends TestCase
         Sanctum::actingAs($this->user);
     }
 
-    private function fakeAiStream(string $answer = 'You get 24 days of leave [1].'): void
+    private function fakeAiStream(string $answer = 'You get 24 days of leave [1].', ?string $finalAnswer = null): void
     {
         $sources = [
             ['n' => 1, 'chunk_id' => 10, 'document_id' => $this->ready->id, 'document_name' => 'Handbook.pdf', 'page' => 2, 'content' => '24 days of paid annual leave', 'score' => 0.03],
@@ -61,7 +61,7 @@ class AskTest extends TestCase
             'provider' => 'openai', 'model' => 'test-model',
             'usage' => ['input_tokens' => 1000, 'output_tokens' => 250],
             'retrieval_ms' => 12, 'total_ms' => 340,
-        ])."\n\n";
+        ] + ($finalAnswer ? ['final_answer' => $finalAnswer] : []))."\n\n";
 
         Http::fake(['ai.test/ask' => Http::response($body, 200, ['Content-Type' => 'text/event-stream'])]);
     }
@@ -105,6 +105,19 @@ class AskTest extends TestCase
         $this->assertSame(250, $reply->output_tokens);
         $this->assertEqualsWithDelta(0.002, $reply->cost_usd, 0.000001); // 1000*1/1M + 250*4/1M
         $this->assertSame('How much annual leave do I get?', $this->conversation->fresh()->title);
+    }
+
+    public function test_saves_the_answer_with_citations_added_by_the_ai_service(): void
+    {
+        $this->fakeAiStream('You get 24 days of leave.', 'You get 24 days of leave [1].');
+
+        $stream = $this->post("/api/conversations/{$this->conversation->id}/messages", ['content' => 'Leave?'])
+            ->streamedContent();
+
+        $reply = Message::where('role', 'assistant')->firstOrFail();
+        $this->assertSame('You get 24 days of leave [1].', $reply->content);
+        $this->assertCount(1, $reply->citations);
+        $this->assertStringContainsString('"content":"You get 24 days of leave [1]."', $stream);
     }
 
     public function test_sends_previous_turns_as_history(): void

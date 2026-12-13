@@ -93,6 +93,7 @@ async function main() {
       if (evt.event === 'sources') sources = evt.data;
       else if (evt.event === 'token') answer += evt.data.text;
       else {
+        if (evt.data.final_answer) answer = evt.data.final_answer;
         inputTokens += evt.data.usage.input_tokens;
         outputTokens += evt.data.usage.output_tokens;
       }
