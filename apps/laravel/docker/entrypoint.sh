@@ -5,16 +5,26 @@ set -e
 
 cd /app
 
-if [ ! -d vendor ]; then
-  composer install --no-interaction --prefer-dist
-fi
+ROLE="${CONTAINER_ROLE:-app}"
 
-if [ ! -f .env ]; then
-  cp .env.example .env
-fi
-
-if [ -z "${APP_KEY:-}" ] && ! grep -q "^APP_KEY=base64:" .env; then
-  php artisan key:generate --force
+if [ "$ROLE" = "app" ]; then
+  # Only the app container installs dependencies and creates .env, so the
+  # queue and scheduler containers never race it on the shared volume.
+  if [ ! -f vendor/autoload.php ]; then
+    composer install --no-interaction --prefer-dist
+  fi
+  if [ ! -f .env ]; then
+    cp .env.example .env
+  fi
+  if [ -z "${APP_KEY:-}" ] && ! grep -q "^APP_KEY=base64:" .env; then
+    php artisan key:generate --force
+  fi
+  touch storage/framework/.app-ready
+else
+  echo "Waiting for the app container to finish setup..."
+  until [ -f vendor/autoload.php ] && [ -f storage/framework/.app-ready ]; do
+    sleep 2
+  done
 fi
 
 echo "Waiting for Postgres at ${DB_HOST}:${DB_PORT}..."
@@ -22,7 +32,7 @@ until pg_isready -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USERNAME}" >/dev/null 
   sleep 1
 done
 
-case "${CONTAINER_ROLE:-app}" in
+case "$ROLE" in
   queue)
     exec php artisan queue:work --tries=3 --sleep=1 --max-time=3600
     ;;

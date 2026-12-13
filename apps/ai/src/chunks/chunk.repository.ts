@@ -66,17 +66,17 @@ export class ChunkRepository {
         SELECT NULLIF(replace(plainto_tsquery('english', $4)::text, ' & ', ' | '), '')::tsquery AS q
       ),
       vec AS (
-        SELECT id, row_number() OVER (ORDER BY embedding <=> $1::vector) AS rank
+        SELECT id, row_number() OVER (ORDER BY embedding <=> $1::vector, id) AS rank
         FROM document_chunks
         WHERE document_id = ANY($2::bigint[]) AND embedding IS NOT NULL
         ORDER BY embedding <=> $1::vector
         LIMIT $3
       ),
       fts AS (
-        SELECT c.id, row_number() OVER (ORDER BY ts_rank_cd(c.content_tsv, query.q) DESC) AS rank
+        SELECT c.id, row_number() OVER (ORDER BY ts_rank_cd(c.content_tsv, query.q) DESC, c.id) AS rank
         FROM document_chunks c, query
         WHERE c.document_id = ANY($2::bigint[]) AND query.q IS NOT NULL AND c.content_tsv @@ query.q
-        ORDER BY ts_rank_cd(c.content_tsv, query.q) DESC
+        ORDER BY ts_rank_cd(c.content_tsv, query.q) DESC, c.id
         LIMIT $3
       )
       SELECT c.id, c.document_id, c.page, c.chunk_index, c.content,

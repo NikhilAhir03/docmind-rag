@@ -1,0 +1,133 @@
+name: Model providers
+
+# Runs the evaluation through every provider code path with real HTTP calls.
+#
+# Without any secrets, it uses Ollama with small open models, reached three ways:
+#   - Ollama's native API            -> OllamaEmbeddings + OllamaChat
+#   - Ollama's OpenAI-compatible API -> OpenAIEmbeddings + OpenAIChat
+#   - Ollama's Anthropic-compatible API -> AnthropicChat
+# The small models check that the integrations work, not how good the answers can be.
+#
+# With repository secrets OPENAI_API_KEY / ANTHROPIC_API_KEY and repository
+# variables OPENAI_MODEL / ANTHROPIC_MODEL set, it also runs against the real APIs.
+on:
+  push:
+    branches: [main]
+    paths: ['apps/ai/**', 'eval/**', '.github/workflows/providers.yml']
+  workflow_dispatch:
+
+env:
+  EMBED_MODEL: nomic-embed-text
+  CHAT_MODEL: qwen2.5:1.5b
+
+jobs:
+  providers:
+    name: Ollama / OpenAI / Anthropic code paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_USER: docmind, POSTGRES_PASSWORD: docmind, POSTGRES_DB: docmind }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U docmind" --health-interval 3s --health-retries 20
+    defaults: { run: { working-directory: apps/ai } }
+    env:
+      PGHOST: localhost
+      PGUSER: docmind
+      PGPASSWORD: docmind
+      LLM_MAX_TOKENS: '250'
+      HAS_OPENAI_KEY: ${{ secrets.OPENAI_API_KEY != '' }}
+      HAS_ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/ai/package-lock.json }
+      - run: npm ci && npm run build
+
+      - name: Install Ollama and pull models
+        working-directory: .
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve > /tmp/ollama.log 2>&1 &) || true
+          for i in $(seq 1 30); do curl -fsS http://localhost:11434/api/version && break; sleep 1; done
+          echo
+          ollama pull "$EMBED_MODEL"
+          ollama pull "$CHAT_MODEL"
+
+      - name: Ollama native API
+        env:
+          TEST_DATABASE_URL: postgres://docmind:docmind@localhost:5432/eval_ollama
+          EMBEDDING_PROVIDER: ollama
+          EMBEDDING_MODEL: ${{ env.EMBED_MODEL }}
+          EMBEDDING_DIMENSIONS: '768'
+          LLM_PROVIDER: ollama
+          LLM_MODEL: ${{ env.CHAT_MODEL }}
+          OLLAMA_BASE_URL: http://localhost:11434
+        run: |
+          psql -c "CREATE DATABASE eval_ollama"
+          node dist/eval/eval.js --out ../../eval/results/ollama.json --min-hit5 0.8 --min-cited 0.5
+
+      - name: OpenAI client (via Ollama's OpenAI-compatible API)
+        env:
+          TEST_DATABASE_URL: postgres://docmind:docmind@localhost:5432/eval_openai_compat
+          EMBEDDING_PROVIDER: openai
+          EMBEDDING_MODEL: ${{ env.EMBED_MODEL }}
+          EMBEDDING_DIMENSIONS: '768'
+          LLM_PROVIDER: openai
+          LLM_MODEL: ${{ env.CHAT_MODEL }}
+          OPENAI_API_KEY: ollama
+          OPENAI_BASE_URL: http://localhost:11434/v1
+        run: |
+          psql -c "CREATE DATABASE eval_openai_compat"
+          node dist/eval/eval.js --out ../../eval/results/openai-compat.json --min-hit5 0.8 --min-cited 0.5
+
+      - name: Anthropic client (via Ollama's Anthropic-compatible API)
+        env:
+          TEST_DATABASE_URL: postgres://docmind:docmind@localhost:5432/eval_anthropic_compat
+          EMBEDDING_PROVIDER: ollama
+          EMBEDDING_MODEL: ${{ env.EMBED_MODEL }}
+          EMBEDDING_DIMENSIONS: '768'
+          LLM_PROVIDER: anthropic
+          LLM_MODEL: ${{ env.CHAT_MODEL }}
+          ANTHROPIC_API_KEY: ollama
+          ANTHROPIC_BASE_URL: http://localhost:11434/v1
+          OLLAMA_BASE_URL: http://localhost:11434
+        run: |
+          psql -c "CREATE DATABASE eval_anthropic_compat"
+          node dist/eval/eval.js --out ../../eval/results/anthropic-compat.json --min-hit5 0.8 --min-cited 0.5
+
+      - name: Real OpenAI API (only if the secret and model variable are set)
+        if: ${{ env.HAS_OPENAI_KEY == 'true' && vars.OPENAI_MODEL != '' }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TEST_DATABASE_URL: postgres://docmind:docmind@localhost:5432/eval_openai
+          EMBEDDING_PROVIDER: openai
+          EMBEDDING_DIMENSIONS: '1536'
+          LLM_PROVIDER: openai
+          LLM_MODEL: ${{ vars.OPENAI_MODEL }}
+        run: |
+          psql -c "CREATE DATABASE eval_openai"
+          node dist/eval/eval.js --out ../../eval/results/openai.json --min-hit5 0.9 --min-answer 0.7
+
+      - name: Real Anthropic API (only if the secrets and model variable are set)
+        if: ${{ env.HAS_ANTHROPIC_KEY == 'true' && env.HAS_OPENAI_KEY == 'true' && vars.ANTHROPIC_MODEL != '' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TEST_DATABASE_URL: postgres://docmind:docmind@localhost:5432/eval_anthropic
+          EMBEDDING_PROVIDER: openai
+          EMBEDDING_DIMENSIONS: '1536'
+          LLM_PROVIDER: anthropic
+          LLM_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+        run: |
+          psql -c "CREATE DATABASE eval_anthropic"
+          node dist/eval/eval.js --out ../../eval/results/anthropic.json --min-hit5 0.9 --min-answer 0.7
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: provider-eval-results, path: eval/results/*.json }
+
+      - name: Ollama log on failure
+        if: failure()
+        run: tail -50 /tmp/ollama.log || true

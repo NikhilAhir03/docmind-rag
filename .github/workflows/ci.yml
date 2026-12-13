@@ -33,7 +33,7 @@ jobs:
       - name: End-to-end tests (real pgvector)
         run: npm run test:e2e
       - name: Retrieval evaluation (local providers)
-        run: npm run eval -- --out ../../eval/results/ci-local.json
+        run: npm run eval -- --out ../../eval/results/ci-local.json --min-hit5 0.95 --min-answer 0.75
       - uses: actions/upload-artifact@v5
         with: { name: eval-results, path: eval/results/ci-local.json }
 

@@ -161,6 +161,40 @@ Results written to ${outPath}`);
 
   const missed = rows.filter((r) => r.answer_correct !== true).map((r) => r.id);
   if (missed.length) console.log(`Incorrect: ${missed.join(', ')}`);
+
+  // Optional quality gates for CI: --min-hit5 0.9 --min-answer 0.75 --min-cited 0.5
+  const gate = (flag: string, value: number, label: string) => {
+    const i = process.argv.indexOf(flag);
+    if (i < 0) return;
+    const min = Number(process.argv[i + 1]);
+    if (value < min) {
+      console.error(`FAIL: ${label} ${(value * 100).toFixed(0)}% is below the required ${(min * 100).toFixed(0)}%`);
+      process.exitCode = 1;
+    }
+  };
+  gate('--min-hit5', summary.hit_at_5, 'hit@5');
+  gate('--min-answer', summary.answer_accuracy, 'answer accuracy');
+  gate(
+    '--min-cited',
+    answerable.filter((r) => /\[\d+\]/.test(String(r.answer))).length / answerable.length,
+    'share of answers with a citation',
+  );
+
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const { appendFileSync } = await import('node:fs');
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      `### Eval: ${summary.embeddings} + ${summary.llm}\n\n| hit@1 | hit@5 | MRR | answers | citations | abstains | avg ms |\n|---|---|---|---|---|---|---|\n` +
+        `| ${pct(count(answerable, 'hit1'), answerable.length)} | ${pct(count(answerable, 'hit5'), answerable.length)} | ${summary.mrr} ` +
+        `| ${pct(count(answerable, 'answer_correct'), answerable.length)} | ${pct(count(answerable, 'citation_correct'), answerable.length)} ` +
+        `| ${pct(count(unanswerable, 'answer_correct'), unanswerable.length)} | ${summary.avg_latency_ms} |\n\n` +
+        `<details><summary>Sample answers</summary>\n\n${rows
+          .slice(0, 4)
+          .concat(rows.filter((r) => !r.answerable).slice(0, 1))
+          .map((r) => `- **${r.id}**: ${String(r.answer).replace(/\n/g, ' ').slice(0, 300)}`)
+          .join('\n')}\n\n</details>\n\n`,
+    );
+  }
 }
 
 main().catch((err) => {

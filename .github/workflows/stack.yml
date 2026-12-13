@@ -1,0 +1,42 @@
+name: Full stack
+
+# Builds and starts the whole docker-compose stack, then runs the smoke test
+# through the real API and through the web app's proxy.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  compose:
+    name: docker compose up + smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install PHP dependencies (bootstrap script)
+        run: ./scripts/bootstrap-laravel.sh
+
+      - name: Build and start the stack
+        run: docker compose up -d --build
+
+      - name: Service health
+        run: |
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/health && break; sleep 2; done
+          echo
+          docker compose ps
+
+      - name: Smoke test (Laravel API)
+        run: ./scripts/smoke-test.sh
+
+      - name: Smoke test (through the web app's /api proxy)
+        run: |
+          for i in $(seq 1 90); do curl -fsS http://localhost:5173/ >/dev/null && break; sleep 2; done
+          curl -fsS http://localhost:5173/ | grep -q '<div id="root">'
+          API=http://localhost:5173 ./scripts/smoke-test.sh
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 150
