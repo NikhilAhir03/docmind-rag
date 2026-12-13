@@ -44,6 +44,8 @@ case "$ROLE" in
     php artisan storage:ensure-bucket
     # Several workers so a long streamed answer doesn't block other requests.
     export PHP_CLI_SERVER_WORKERS=4
-    exec php artisan serve --host=0.0.0.0 --port=8000
+    # --no-reload keeps the container environment. Without it, serve makes its
+    # workers re-read .env, replacing Docker's DB_HOST/REDIS_HOST with 127.0.0.1.
+    exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload
     ;;
 esac
