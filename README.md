@@ -1,6 +1,8 @@
 # DocMind
 
 [![CI](https://github.com/NikhilAhir03/docmind-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/NikhilAhir03/docmind-rag/actions/workflows/ci.yml)
+[![Full stack](https://github.com/NikhilAhir03/docmind-rag/actions/workflows/stack.yml/badge.svg)](https://github.com/NikhilAhir03/docmind-rag/actions/workflows/stack.yml)
+[![Model providers](https://github.com/NikhilAhir03/docmind-rag/actions/workflows/providers.yml/badge.svg)](https://github.com/NikhilAhir03/docmind-rag/actions/workflows/providers.yml)
 
 Upload your documents, ask questions about them, and get answers that cite the exact page and
 passage they came from.
@@ -21,6 +23,8 @@ with a few environment variables.
   opens the exact passage and page number it came from.
 - **Hybrid search:** pgvector cosine similarity plus Postgres full-text search, merged with
   Reciprocal Rank Fusion. Exact terms like error codes (`E-204`) aren't lost in embeddings.
+- **Citations even when the model forgets them:** if an answer comes back without `[n]` markers,
+  each sentence is matched to the passage it came from and cited automatically.
 - **Streaming answers** from the model to the browser through Laravel (server-sent events), with a
   Stop button that also stops the model call.
 - **Conversations** over a chosen set of documents, with follow-up questions that use earlier turns.
@@ -52,7 +56,7 @@ with a few environment variables.
 
 | Part | Stack | Responsibility |
 |---|---|---|
-| [`apps/laravel`](apps/laravel) | Laravel 12, Sanctum, Redis, S3 | Users and auth, uploads, conversations, streaming proxy, limits, cost tracking |
+| [`apps/laravel`](apps/laravel) | Laravel 12, Sanctum, Redis, S3 (SeaweedFS locally) | Users and auth, uploads, conversations, streaming proxy, limits, cost tracking |
 | [`apps/ai`](apps/ai) | NestJS 12, Postgres + pgvector | Text extraction, chunking, embeddings, hybrid retrieval, prompts, LLM streaming |
 | [`apps/web`](apps/web) | React 19, Vite, TypeScript | Upload, conversations, streamed answers, clickable citations |
 | [`eval`](eval) | Sample corpus + 31 questions | Retrieval and answer quality measurement |
@@ -73,8 +77,9 @@ implementations can't drift apart.
    rankings (RRF). The top passages become numbered sources.
 4. The model is told to answer only from those sources, cite each fact as `[n]`, treat source text
    as data (not instructions), and say "I couldn't find that in your documents" when it can't.
-5. Tokens stream back through Laravel to the browser. At the end, Laravel saves the answer with
-   only the sources it actually cited, plus token counts and cost.
+5. Tokens stream back through Laravel to the browser. If the model didn't cite anything, the AI
+   service attributes each sentence to its best-matching source. Laravel saves the answer with only
+   the sources it actually cites, plus token counts and cost.
 
 ## Getting started
 
@@ -123,21 +128,24 @@ EMBEDDING_PROVIDER=openai LLM_PROVIDER=openai LLM_MODEL=... OPENAI_API_KEY=... \
   TEST_DATABASE_URL=postgres://... npm run eval -- --out ../../eval/results/openai.json
 ```
 
-Results with the **offline providers** (no model at all: hashed embeddings, and answers made by
-quoting the best-matching sentences). CI runs this on every push:
+Results from CI (GitHub Actions). The offline baseline has no model at all: hashed embeddings, and
+answers made by quoting the best-matching sentences. The second column runs real open models through
+Ollama: `nomic-embed-text` embeddings and the small `qwen2.5:1.5b` chat model.
 
-| Metric | Offline baseline |
-|---|---|
-| Right passage ranked 1st (hit@1) | 89% |
-| Right passage in top 5 (hit@5) | 100% |
-| Mean reciprocal rank | 0.94 |
-| Answer contains the expected facts | 82% |
-| Answer cites a correct passage | 93% |
-| Says "not found" for unanswerable questions | 67% (2 of 3) |
+| Metric | Offline baseline | Ollama: nomic-embed-text + qwen2.5:1.5b |
+|---|---|---|
+| Right passage ranked 1st (hit@1) | 89% | 93% |
+| Right passage in top 5 (hit@5) | 100% | 100% |
+| Mean reciprocal rank | 0.93 | 0.96 |
+| Answer contains the expected facts | 82% | 68–75% |
+| Answer cites a correct passage | 93% | 79–82% |
+| Says "not found" for unanswerable questions | 67% (2 of 3) | 100% (3 of 3) |
 
-The offline baseline answers by quoting sentences, so it can't combine facts or rephrase. A real
-LLM should do much better on answer accuracy and abstention. Run the command above with your
-provider to measure it and add the row here.
+The Ollama column is a range because it's measured three times, once through each client
+(Ollama's native API, and the OpenAI and Anthropic clients via Ollama's compatible APIs). A
+1.5B-parameter model is chosen to keep CI fast and free; larger models should do much better on
+answers. To measure one, run the command above with your provider, or set the repository secrets
+described below.
 
 Caveat: 31 questions over 3 short documents is a small benchmark. It's good for catching
 regressions, but it doesn't prove quality on large or messy document sets.
@@ -146,12 +154,26 @@ regressions, but it doesn't prove quality on large or messy document sets.
 
 | Suite | What it covers | Command |
 |---|---|---|
-| AI unit (31) | Chunking, extraction of all formats, embeddings, prompts, offline answerer, SSE parsing, HMAC | `cd apps/ai && npm test` |
+| AI unit (35) | Chunking, extraction of all formats, embeddings, prompts, citation attribution, offline answerer, SSE parsing, HMAC | `cd apps/ai && npm test` |
 | AI e2e (11) | Signed HTTP API; **full pipeline on real pgvector**: PDF → chunks on all 5 pages → signed callback → streamed answer citing page 2 | `npm run test:e2e` (needs `TEST_DATABASE_URL`) |
-| Laravel (31) | Auth, uploads and limits, ownership, signed jobs and callbacks, streaming relay, citations, cost, daily quota, usage, stale-upload retry | `cd apps/laravel && php artisan test` |
+| Laravel (32) | Auth, uploads and limits, ownership, signed jobs and callbacks, streaming relay, citations, cost, daily quota, usage, stale-upload retry | `cd apps/laravel && php artisan test` |
 | Web (5) | SSE parser, citation rendering, cost formatting | `cd apps/web && npm test` |
+| Full stack | `docker compose up --build`, then [`scripts/smoke-test.sh`](scripts/smoke-test.sh) through the API and through the web app's proxy: register, upload, processing, streamed cited answer, usage, delete removes vectors | `./scripts/smoke-test.sh` |
+| Providers | The evaluation through every model client with real HTTP calls (see below) | `npm run eval` with provider settings |
 
-GitHub Actions runs all of these, the evaluation, and the web build on every push.
+### What CI runs
+
+| Workflow | Runs |
+|---|---|
+| **CI** | All unit and e2e tests (Postgres + pgvector service), the web build, and the offline evaluation with quality gates (hit@5 ≥ 95%, answers ≥ 75%) |
+| **Full stack** | Builds and starts all 8 containers and runs the smoke test twice |
+| **Model providers** | Installs Ollama and runs the evaluation through Ollama's native API, the OpenAI client and the Anthropic client (via Ollama's compatible APIs). No keys needed. |
+
+**Testing against the real OpenAI and Anthropic APIs:** in the repository settings, add the
+secrets `OPENAI_API_KEY` (and `ANTHROPIC_API_KEY`), and the variables `OPENAI_MODEL` (and
+`ANTHROPIC_MODEL`) with current model names. The Model providers workflow then also runs the
+evaluation against the real APIs. The Anthropic run uses OpenAI for embeddings, since Anthropic has no
+embeddings API. Without these settings, those steps are skipped.
 
 ## API
 
