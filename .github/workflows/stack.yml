@@ -37,6 +37,16 @@ jobs:
           curl -fsS http://localhost:5173/ | grep -q '<div id="root">'
           API=http://localhost:5173 ./scripts/smoke-test.sh
 
-      - name: Logs on failure
+      - name: Diagnostics on failure
         if: failure()
-        run: docker compose logs --tail 150
+        run: |
+          {
+            echo '### Laravel log (last 80 lines)'; echo '```'
+            tail -n 80 apps/laravel/storage/logs/laravel.log 2>/dev/null || echo '(no log file)'
+            echo '```'
+            echo '### Containers'; echo '```'; docker compose ps -a; echo '```'
+            for svc in laravel queue ai s3; do
+              echo "### $svc (last 40 lines)"; echo '```'; docker compose logs --no-log-prefix --tail 40 "$svc"; echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          docker compose logs --tail 150

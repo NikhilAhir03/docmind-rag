@@ -18,6 +18,20 @@ fail() { printf '  \033[31m✗ %s\033[0m\n' "$1"; exit 1; }
 need() { command -v "$1" >/dev/null || fail "missing tool: $1"; }
 need curl; need jq
 
+# curl wrapper: prints the status and response body when a request fails.
+call() {
+  local out status
+  out=$(mktemp)
+  status=$(curl -sS -o "$out" -w '%{http_code}' "$@") || status=000
+  if [[ $status != 2* ]]; then
+    echo "  HTTP $status from: curl $*" >&2
+    head -c 3000 "$out" >&2; echo >&2
+    rm -f "$out"
+    fail "request failed"
+  fi
+  cat "$out"; rm -f "$out"
+}
+
 echo "Smoke test against $API"
 
 # 1. Wait for the stack
@@ -29,14 +43,14 @@ done
 pass "Laravel is up"
 
 # 2. Register
-TOKEN=$(curl -fsS -X POST "$API/api/register" -H 'Accept: application/json' -H 'Content-Type: application/json' \
+TOKEN=$(call -X POST "$API/api/register" -H 'Accept: application/json' -H 'Content-Type: application/json' \
   -d "{\"name\":\"Smoke Test\",\"email\":\"$EMAIL\",\"password\":\"smoke-password-123\"}" | jq -r .token)
 [ -n "$TOKEN" ] && [ "$TOKEN" != null ] || fail "register returned no token"
 AUTH=(-H "Authorization: Bearer $TOKEN" -H 'Accept: application/json')
 pass "registered $EMAIL"
 
 # 3. Upload
-DOC=$(curl -fsS -X POST "$API/api/documents" "${AUTH[@]}" -F "file=@$PDF;type=application/pdf")
+DOC=$(call -X POST "$API/api/documents" "${AUTH[@]}" -F "file=@$PDF;type=application/pdf")
 DOC_ID=$(echo "$DOC" | jq -r .data.id)
 [ "$(echo "$DOC" | jq -r .data.status)" = uploaded ] || fail "unexpected upload response: $DOC"
 pass "uploaded document $DOC_ID"
@@ -44,7 +58,7 @@ pass "uploaded document $DOC_ID"
 # 4. Wait for queue -> AI service -> pgvector -> signed callback
 STATUS=""
 for i in $(seq 1 90); do
-  DOC=$(curl -fsS "$API/api/documents/$DOC_ID" "${AUTH[@]}")
+  DOC=$(call "$API/api/documents/$DOC_ID" "${AUTH[@]}")
   STATUS=$(echo "$DOC" | jq -r .data.status)
   [ "$STATUS" = ready ] && break
   [ "$STATUS" = failed ] && fail "processing failed: $(echo "$DOC" | jq -r .data.error)"
@@ -56,7 +70,7 @@ CHUNKS=$(echo "$DOC" | jq -r .data.chunk_count)
 pass "document processed: $CHUNKS chunks"
 
 # 5. Conversation + streamed question
-CONV_ID=$(curl -fsS -X POST "$API/api/conversations" "${AUTH[@]}" -H 'Content-Type: application/json' \
+CONV_ID=$(call -X POST "$API/api/conversations" "${AUTH[@]}" -H 'Content-Type: application/json' \
   -d "{\"document_ids\":[$DOC_ID]}" | jq -r .data.id)
 pass "created conversation $CONV_ID"
 
@@ -76,9 +90,9 @@ CITED_PAGE=$(echo "$DONE" | jq -r '.citations[0].page')
 pass "streamed answer cites page $CITED_PAGE"
 
 # 6. Saved message + usage
-SAVED=$(curl -fsS "$API/api/conversations/$CONV_ID" "${AUTH[@]}" | jq '.data.messages | length')
+SAVED=$(call "$API/api/conversations/$CONV_ID" "${AUTH[@]}" | jq '.data.messages | length')
 [ "$SAVED" = 2 ] || fail "expected 2 saved messages, got $SAVED"
-QUESTIONS=$(curl -fsS "$API/api/usage" "${AUTH[@]}" | jq .data.today.questions)
+QUESTIONS=$(call "$API/api/usage" "${AUTH[@]}" | jq .data.today.questions)
 [ "$QUESTIONS" = 1 ] || fail "usage shows $QUESTIONS questions"
 pass "question and answer saved; usage counts 1 question"
 
