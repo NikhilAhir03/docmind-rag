@@ -180,6 +180,8 @@ export const NOT_FOUND_ANSWER = "I couldn't find that in your documents.";
 export class LocalExtractiveChat implements LlmProvider {
   readonly name = 'local';
   readonly model = 'extractive-v1';
+  static readonly MIN_COVERAGE = 0.25;
+  static readonly MAX_MISSING_SHARE = 1 / 3;
 
   async *stream(messages: ChatMessage[], _opts: { maxTokens: number; signal?: AbortSignal }) {
     const user = messages.filter((m) => m.role === 'user').at(-1)?.content ?? '';
@@ -188,20 +190,43 @@ export class LocalExtractiveChat implements LlmProvider {
       (m) => ({ n: Number(m[1]), text: m[2].trim() }),
     );
 
-    const qTerms = new Set(tokenize(question));
-    const scored = sources.flatMap((s) =>
+    // Overlapping chunks repeat sentences: keep the first (highest-ranked) copy.
+    const seen = new Set<string>();
+    const sentences = sources.flatMap((s) =>
       s.text
         .split(/(?<=[.!?])\s+/)
-        .map((sentence) => {
-          const terms = tokenize(sentence);
-          const hits = terms.filter((t) => qTerms.has(t)).length;
-          return { n: s.n, sentence: sentence.trim(), score: hits / Math.sqrt(terms.length + 1) };
-        })
-        .filter((x) => x.score > 0 && x.sentence.length > 20),
+        .map((sentence) => ({ n: s.n, sentence: sentence.trim(), terms: new Set(tokenize(sentence)) }))
+        .filter((x) => x.sentence.length > 20 && !seen.has(x.sentence) && seen.add(x.sentence)),
     );
-    scored.sort((a, b) => b.score - a.score);
 
-    const best = scored.filter((x) => x.score >= (scored[0]?.score ?? 0) * 0.5).slice(0, 3);
+    // Rare words carry the meaning of a question ("CEO", "E-317"), so weight by IDF.
+    const qTerms = [...new Set(tokenize(question))];
+    const idf = new Map(
+      qTerms.map((t) => {
+        const df = sentences.filter((s) => s.terms.has(t)).length;
+        return [t, Math.log((sentences.length + 1) / (df + 0.5))];
+      }),
+    );
+    const totalWeight = qTerms.reduce((s, t) => s + idf.get(t)!, 0) || 1;
+
+    const scored = sentences
+      .map((s) => {
+        const covered = qTerms.filter((t) => s.terms.has(t)).reduce((sum, t) => sum + idf.get(t)!, 0);
+        return { ...s, coverage: covered / totalWeight, score: covered / Math.sqrt(s.terms.size + 1) };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score);
+
+    // Abstain when a large part of the question ("CEO", "deliver food") appears
+    // nowhere in the sources, or when no sentence covers enough of the question.
+    const vocabulary = new Set(sentences.flatMap((s) => [...s.terms]));
+    const present = (t: string) =>
+      vocabulary.has(t) || [...vocabulary].some((v) => v.length >= 4 && t.length >= 4 && (v.startsWith(t) || t.startsWith(v)));
+    const missingShare = qTerms.length ? qTerms.filter((t) => !present(t)).length / qTerms.length : 1;
+    const confident =
+      missingShare < LocalExtractiveChat.MAX_MISSING_SHARE &&
+      (scored[0]?.coverage ?? 0) >= LocalExtractiveChat.MIN_COVERAGE;
+    const best = confident ? scored.filter((x) => x.score >= scored[0].score * 0.6).slice(0, 2) : [];
     const answer =
       best.length === 0
         ? NOT_FOUND_ANSWER

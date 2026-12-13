@@ -1,0 +1,134 @@
+name: docmind-prod
+
+# Production stack for a single VPS. See docs/DEPLOY.md.
+# All secrets come from a .env file next to this one (never commit it).
+
+x-laravel-env: &laravel-env
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?set APP_KEY}
+  APP_URL: https://${DOMAIN:?set DOMAIN}
+  LOG_CHANNEL: stderr
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_DATABASE: docmind
+  DB_USERNAME: docmind
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+  REDIS_HOST: redis
+  QUEUE_CONNECTION: redis
+  CACHE_STORE: redis
+  SESSION_DRIVER: redis
+  FILESYSTEM_DISK: s3
+  AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
+  AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
+  AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+  AWS_BUCKET: ${S3_BUCKET:-docmind}
+  AWS_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+  AWS_USE_PATH_STYLE_ENDPOINT: "true"
+  AI_SERVICE_URL: http://ai:3000
+  AI_SERVICE_SECRET: ${AI_SERVICE_SECRET:?set AI_SERVICE_SECRET}
+  AI_CALLBACK_BASE_URL: http://laravel:8000
+  QUESTIONS_PER_MINUTE: ${QUESTIONS_PER_MINUTE:-10}
+  QUESTIONS_PER_DAY: ${QUESTIONS_PER_DAY:-100}
+  MAX_DOCUMENTS_PER_USER: ${MAX_DOCUMENTS_PER_USER:-50}
+  LLM_PRICE_INPUT_PER_MTOK: ${LLM_PRICE_INPUT_PER_MTOK:-0}
+  LLM_PRICE_OUTPUT_PER_MTOK: ${LLM_PRICE_OUTPUT_PER_MTOK:-0}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: docmind
+      POSTGRES_USER: docmind
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docmind -d docmind"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY}
+    volumes: [miniodata:/data]
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on: [minio]
+    entrypoint: >
+      sh -c "until mc alias set local http://minio:9000 $${S3_ACCESS_KEY_ID} $${S3_SECRET_ACCESS_KEY}; do sleep 1; done;
+             mc mb --ignore-existing local/$${S3_BUCKET:-docmind}"
+    environment:
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      S3_BUCKET: ${S3_BUCKET:-docmind}
+
+  ai:
+    build: ./apps/ai
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://docmind:${DB_PASSWORD}@postgres:5432/docmind
+      AI_SERVICE_SECRET: ${AI_SERVICE_SECRET}
+      STORAGE_DRIVER: s3
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-docmind}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+      LLM_PROVIDER: ${LLM_PROVIDER:-local}
+      LLM_MODEL: ${LLM_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  laravel:
+    build: ./apps/laravel
+    restart: unless-stopped
+    environment: *laravel-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  queue:
+    build: ./apps/laravel
+    restart: unless-stopped
+    environment:
+      <<: *laravel-env
+      CONTAINER_ROLE: queue
+    depends_on: [laravel, ai]
+
+  scheduler:
+    build: ./apps/laravel
+    restart: unless-stopped
+    environment:
+      <<: *laravel-env
+      CONTAINER_ROLE: scheduler
+    depends_on: [laravel]
+
+  web:
+    build: ./apps/web
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes: [caddydata:/data]
+    depends_on: [laravel]
+
+volumes:
+  pgdata:
+  miniodata:
+  caddydata:

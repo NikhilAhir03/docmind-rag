@@ -30,7 +30,7 @@ function checkDimensions(vectors: number[][], expected: number, provider: string
 }
 
 const STOP_WORDS = new Set(
-  'a an and are as at be by for from has have how i in is it its of on or our that the their this to was we what when where which who will with you your does do can'.split(
+  'a an and are as at be by for from has have how i in is it its of on or our that the their this to was we what when where which who will with you your does do can need mean get much many should would could me my am there any tell'.split(
     ' ',
   ),
 );
@@ -42,7 +42,7 @@ export function tokenize(text: string): string[] {
     .normalize('NFKD')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
-    .filter((t) => t.length > 1 && !STOP_WORDS.has(t))
+    .filter((t) => (t.length > 1 || /\d/.test(t)) && !STOP_WORDS.has(t))
     .map((t) => t.replace(/(ing|ed|es|s)$/u, '') || t);
 }
 

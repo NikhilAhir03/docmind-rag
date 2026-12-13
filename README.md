@@ -1,35 +1,88 @@
 # DocMind
 
-Upload your documents, ask questions about them, and get answers with citations to the exact page they came from.
+[![CI](https://github.com/NikhilAhir03/docmind-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/NikhilAhir03/docmind-rag/actions/workflows/ci.yml)
 
-DocMind is a retrieval-augmented generation (RAG) platform built as two services:
+Upload your documents, ask questions about them, and get answers that cite the exact page and
+passage they came from.
+
+![DocMind: a conversation with cited answers and the source passage open](docs/screenshot.png)
+
+DocMind is a retrieval-augmented generation (RAG) platform built as two services: a **Laravel**
+app that owns users, files, conversations and costs, and a **NestJS** AI service that owns
+extraction, embeddings, search and answer generation. They talk over signed internal HTTP.
+
+It runs **fully offline by default** (no API keys), and switches to OpenAI, Anthropic or Ollama
+with a few environment variables.
+
+## Features
+
+- **Upload** PDF, Word (DOCX), Markdown and text files, up to 20 MB each.
+- **Page-accurate citations:** chunks never cross a page boundary, so every `[n]` in an answer
+  opens the exact passage and page number it came from.
+- **Hybrid search:** pgvector cosine similarity plus Postgres full-text search, merged with
+  Reciprocal Rank Fusion. Exact terms like error codes (`E-204`) aren't lost in embeddings.
+- **Streaming answers** from the model to the browser through Laravel (server-sent events), with a
+  Stop button that also stops the model call.
+- **Conversations** over a chosen set of documents, with follow-up questions that use earlier turns.
+- **Pluggable models:** OpenAI, Anthropic and Ollama for answers; OpenAI and Ollama for embeddings;
+  plus offline providers for development, CI and demos.
+- **Cost control:** token usage and cost are stored for every answer. Per-user limits: questions
+  per minute, questions per day, number of documents. `GET /api/usage` shows each user their usage.
+- **Reliability:** queued ingestion with retries, a scheduled job that re-sends stuck uploads, and
+  user-friendly error messages for damaged, empty or password-protected files.
+- **Measured quality:** an evaluation harness with 31 questions (including unanswerable ones)
+  that runs in CI.
+
+## Architecture
+
+```
+                        ┌──────────────────────────── Laravel 12 ─────────────────────────────┐
+ React (Vite, TS) ────▶ │ Sanctum auth · uploads to S3 · conversations · limits · cost tracking│
+   streamed answers ◀── │ Redis queue (ProcessDocument) · scheduler (documents:retry-stale)     │
+                        └───────────────┬───────────────────────────────▲─────────────────────┘
+                          signed /ingest, /ask (SSE),       signed status callback
+                          DELETE /documents/:id/chunks                  │
+                        ┌───────────────▼──────────────── NestJS ───────┴─────────────────────┐
+                        │ extract (PDF per page, DOCX, MD) → chunk → embed → pgvector          │
+                        │ hybrid search (vector + full-text, RRF) → prompt → LLM stream        │
+                        └───────────────┬─────────────────────────────┬───────────────────────┘
+                                        ▼                             ▼
+                          Postgres 17 + pgvector (HNSW)      OpenAI · Anthropic · Ollama · local
+```
 
 | Part | Stack | Responsibility |
 |---|---|---|
-| `apps/laravel` | Laravel 12, Sanctum, Redis queues | Users and auth, file uploads to S3, background jobs, usage limits |
-| `apps/ai` | NestJS, Postgres + pgvector | Text extraction, chunking, embeddings, retrieval, LLM answers |
-| `apps/web` | React + Vite + TypeScript | Upload documents and chat with them |
+| [`apps/laravel`](apps/laravel) | Laravel 12, Sanctum, Redis, S3 | Users and auth, uploads, conversations, streaming proxy, limits, cost tracking |
+| [`apps/ai`](apps/ai) | NestJS 12, Postgres + pgvector | Text extraction, chunking, embeddings, hybrid retrieval, prompts, LLM streaming |
+| [`apps/web`](apps/web) | React 19, Vite, TypeScript | Upload, conversations, streamed answers, clickable citations |
+| [`eval`](eval) | Sample corpus + 31 questions | Retrieval and answer quality measurement |
 
-```
-React ──▶ Laravel ──(signed HTTP)──▶ NestJS AI service ──▶ LLM API
-              │                            │
-              └──────▶ Postgres + pgvector ◀┘
-```
-
-The two backends talk over internal REST. Every request is signed with HMAC-SHA256
-(`X-DocMind-Timestamp` + `X-DocMind-Signature`), with a 5-minute window against replays.
-The same test vector is checked in both the PHP and TypeScript test suites, so the two
+**Why two services?** Laravel is strong at the product side (auth, validation, queues, billing
+data), and Node's streaming and async I/O suit the AI pipeline. Every request between them is
+signed with HMAC-SHA256 (`X-DocMind-Timestamp` + `X-DocMind-Signature`) and must be under 5
+minutes old. Both test suites check the same signature test vector, so the PHP and TypeScript
 implementations can't drift apart.
+
+## How a question is answered
+
+1. Laravel checks ownership and the user's limits, saves the question and sends the AI service the
+   question, the conversation's ready documents and the last few turns.
+2. The AI service embeds the question. A short follow-up like "and in Portugal?" is first combined
+   with the previous question.
+3. Hybrid search ranks chunks by vector similarity and by full-text match, and fuses the two
+   rankings (RRF). The top passages become numbered sources.
+4. The model is told to answer only from those sources, cite each fact as `[n]`, treat source text
+   as data (not instructions), and say "I couldn't find that in your documents" when it can't.
+5. Tokens stream back through Laravel to the browser. At the end, Laravel saves the answer with
+   only the sources it actually cited, plus token counts and cost.
 
 ## Getting started
 
 You need Docker. PHP and Node are optional.
 
 ```bash
-# 1. One-time: install the Laravel framework around the app code
-./scripts/bootstrap-laravel.sh
-
-# 2. Start everything
+git clone https://github.com/NikhilAhir03/docmind-rag && cd docmind-rag
+./scripts/bootstrap-laravel.sh      # installs PHP dependencies (uses Docker if PHP isn't installed)
 docker compose up --build
 ```
 
@@ -40,41 +93,99 @@ docker compose up --build
 | AI service health | http://localhost:3000/health |
 | MinIO console | http://localhost:9001 (docmind / docmind-secret) |
 
-Register an account in the web app and upload a PDF. Its status moves from
-**uploaded** to **processing** once the queue worker hands it to the AI service.
+Create an account, upload one of the files in [`eval/corpus`](eval/corpus), and ask a question.
 
-## Running tests
+**Using a real model:** create a `.env` next to `docker-compose.yml`:
 
 ```bash
-cd apps/ai && npm test && npm run test:e2e   # NestJS: HMAC + ingest endpoint
-cd apps/web && npm run build                  # React: type-check + build
-cd apps/laravel && php artisan test           # Laravel: auth, uploads, jobs, signed callbacks
+EMBEDDING_PROVIDER=openai
+LLM_PROVIDER=openai            # or anthropic / ollama
+LLM_MODEL=<a current model name from your provider's docs>
+OPENAI_API_KEY=sk-...
+LLM_PRICE_INPUT_PER_MTOK=...   # from the provider's pricing page, for cost tracking
+LLM_PRICE_OUTPUT_PER_MTOK=...
 ```
+
+All options are documented in [`apps/ai/.env.example`](apps/ai/.env.example) and
+[`apps/laravel/.env.example`](apps/laravel/.env.example).
+
+## Evaluation
+
+[`eval/questions.json`](eval/questions.json) has 31 questions over three fictional documents in
+different formats: a 5-page PDF handbook, a Markdown product guide and a Word FAQ. 28 questions
+have a known answer, page and supporting passage. 3 can't be answered from the documents, to test
+whether the system admits it. Every question searches **all** documents.
+
+```bash
+cd apps/ai
+TEST_DATABASE_URL=postgres://... npm run eval                       # offline providers
+EMBEDDING_PROVIDER=openai LLM_PROVIDER=openai LLM_MODEL=... OPENAI_API_KEY=... \
+  TEST_DATABASE_URL=postgres://... npm run eval -- --out ../../eval/results/openai.json
+```
+
+Results with the **offline providers** (no model at all: hashed embeddings, and answers made by
+quoting the best-matching sentences). CI runs this on every push:
+
+| Metric | Offline baseline |
+|---|---|
+| Right passage ranked 1st (hit@1) | 89% |
+| Right passage in top 5 (hit@5) | 100% |
+| Mean reciprocal rank | 0.94 |
+| Answer contains the expected facts | 82% |
+| Answer cites a correct passage | 93% |
+| Says "not found" for unanswerable questions | 67% (2 of 3) |
+
+The offline baseline answers by quoting sentences, so it can't combine facts or rephrase. A real
+LLM should do much better on answer accuracy and abstention. Run the command above with your
+provider to measure it and add the row here.
+
+Caveat: 31 questions over 3 short documents is a small benchmark. It's good for catching
+regressions, but it doesn't prove quality on large or messy document sets.
+
+## Tests
+
+| Suite | What it covers | Command |
+|---|---|---|
+| AI unit (31) | Chunking, extraction of all formats, embeddings, prompts, offline answerer, SSE parsing, HMAC | `cd apps/ai && npm test` |
+| AI e2e (11) | Signed HTTP API; **full pipeline on real pgvector**: PDF → chunks on all 5 pages → signed callback → streamed answer citing page 2 | `npm run test:e2e` (needs `TEST_DATABASE_URL`) |
+| Laravel (31) | Auth, uploads and limits, ownership, signed jobs and callbacks, streaming relay, citations, cost, daily quota, usage, stale-upload retry | `cd apps/laravel && php artisan test` |
+| Web (5) | SSE parser, citation rendering, cost formatting | `cd apps/web && npm test` |
+
+GitHub Actions runs all of these, the evaluation, and the web build on every push.
 
 ## API
 
 | Method | Path | Auth | |
 |---|---|---|---|
-| POST | `/api/register` | – | Create account, returns token |
-| POST | `/api/login` | – | Returns token |
-| GET | `/api/me` | Bearer | Current user |
-| POST | `/api/logout` | Bearer | Revoke token |
-| GET | `/api/documents` | Bearer | List your documents |
-| POST | `/api/documents` | Bearer | Upload (`file`: pdf, docx, txt, md; max 20 MB) |
-| GET | `/api/documents/{id}` | Bearer | One document |
-| DELETE | `/api/documents/{id}` | Bearer | Delete document and file |
-| POST | `/api/internal/documents/{id}/status` | HMAC | AI service reports progress |
+| POST | `/api/register`, `/api/login` | – | Returns a bearer token |
+| GET | `/api/me` · POST `/api/logout` | Bearer | |
+| GET / POST | `/api/documents` | Bearer | List / upload (`file`: pdf, docx, txt, md) |
+| GET / DELETE | `/api/documents/{id}` | Bearer | Show / delete (also removes its vectors) |
+| GET / POST | `/api/conversations` | Bearer | List / create with `document_ids` |
+| GET / DELETE | `/api/conversations/{id}` | Bearer | With documents and messages |
+| POST | `/api/conversations/{id}/messages` | Bearer | Ask; streams `sources`, `token`, `done` / `error` events |
+| GET | `/api/usage` | Bearer | Questions today vs. limit; tokens and cost this month |
+| POST | `/api/internal/documents/{id}/status` | HMAC | AI service reports ingestion results |
 
-AI service: `GET /health`, `POST /ingest` (HMAC-signed).
+AI service (all HMAC-signed except health): `POST /ingest`, `POST /ask` (SSE),
+`DELETE /documents/{id}/chunks`, `GET /health`.
 
-## Roadmap
+## Deployment
 
-- [x] **Week 1** – Monorepo, Docker, auth, uploads, queue, signed service-to-service calls, pgvector schema
-- [ ] **Week 2** – Ingestion: extract PDF/DOCX text, chunk, embed, store in pgvector, report back to Laravel
-- [ ] **Week 3** – Retrieval + answers: hybrid search, reranking, streamed answers with page citations
-- [ ] **Week 4** – Chat UI with streaming and clickable citations
-- [ ] **Week 5** – Evaluation: question set with known answers, retrieval hit-rate and answer accuracy in this README
-- [ ] **Week 6** – Rate limiting, cost tracking, deployment, demo GIF
+[`docker-compose.prod.yml`](docker-compose.prod.yml) runs the whole stack on one VPS behind Caddy,
+with automatic HTTPS. See [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Project status
+
+- [x] Monorepo, Docker, auth, uploads, queue, signed service-to-service calls
+- [x] Ingestion: PDF/DOCX/MD extraction, page-aware chunking, embeddings, pgvector
+- [x] Hybrid retrieval and streamed, cited answers with four LLM providers
+- [x] Chat UI with streaming, Stop, and clickable citations
+- [x] Evaluation harness with results in CI
+- [x] Rate limits, daily quotas, cost tracking, production deployment setup
+
+Ideas for next steps: OCR for scanned PDFs, a reranking model, Laravel Octane for higher
+concurrency, and sharing conversations within a team.
 
 ## License
 

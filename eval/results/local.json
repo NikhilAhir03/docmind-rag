@@ -1,0 +1,332 @@
+{
+  "summary": {
+    "embeddings": "local/hashing-v1",
+    "llm": "local/extractive-v1",
+    "documents": 3,
+    "chunks": 24,
+    "questions": 31,
+    "hit_at_1": 0.8928571428571429,
+    "hit_at_5": 1,
+    "mrr": 0.94,
+    "answer_accuracy": 0.8214285714285714,
+    "citation_accuracy": 0.9285714285714286,
+    "abstention_accuracy": 0.6666666666666666,
+    "avg_latency_ms": 4,
+    "tokens": {
+      "input": 14225,
+      "output": 841
+    }
+  },
+  "results": [
+    {
+      "id": "hb-01",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Leave and time off Every full-time employee receives 24 days of paid annual leave per calendar year. [1]"
+    },
+    {
+      "id": "hb-02",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": false,
+      "citation_correct": true,
+      "answer": "Up to 5 unused annual leave days can be carried over into the next year. [1]"
+    },
+    {
+      "id": "hb-03",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "For absences longer than 3 consecutive days, a doctor's note is required. [1] Sick leave is paid for up to 12 days per year. [1]"
+    },
+    {
+      "id": "hb-04",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Parents receive 26 weeks of paid parental leave for the primary caregiver and 6 weeks for the secondary caregiver. [1]"
+    },
+    {
+      "id": "hb-05",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "The daily meal allowance during business travel is INR 2,500 in India and EUR 45 in Portugal. [1]"
+    },
+    {
+      "id": "hb-06",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Business class is allowed only for flights longer than 8 hours and needs approval from a director. [1]"
+    },
+    {
+      "id": "hb-07",
+      "answerable": true,
+      "rank": 2,
+      "hit1": false,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Expenses and travel Business expenses are reimbursed when submitted in TrailDesk within 30 days of purchase, with a photo of the receipt attached. [2]"
+    },
+    {
+      "id": "hb-08",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Hotel bookings must go through the company travel partner, Compass Travel. [1]"
+    },
+    {
+      "id": "hb-09",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Remote work and equipment Employees may work remotely up to 3 days per week. [1]"
+    },
+    {
+      "id": "hb-10",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "New employees receive a laptop, a monitor and a one-time home office budget of INR 30,000 (EUR 350 in Lisbon) for a desk, chair or other equipment. [1]"
+    },
+    {
+      "id": "hb-11",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Lost or stolen devices must be reported to IT within 24 hours at it-help@northwind-trails.example. [1] Gifts from suppliers worth more than INR 5,000 must be declined or reported to the finance team. [2]"
+    },
+    {
+      "id": "hb-12",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Field tests above 4,000 metres altitude always require a certified mountain guide and at least 3 participants. [1]"
+    },
+    {
+      "id": "hb-13",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Core working hours are 10:00 to 16:00 local time, Monday to Friday. [1] Outside core hours you may arrange your schedule freely, as long as you work 40 hours per week. [1]"
+    },
+    {
+      "id": "hb-14",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": false,
+      "citation_correct": true,
+      "answer": "Northwind Trails Employee Handbook (2026 edition) Welcome to Northwind Trails Northwind Trails Outdoor Co. [1] Questions about this handbook go to the People Team at people@northwind-trails.example. [5]"
+    },
+    {
+      "id": "au-01",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Each H5 module stores 5.2 kWh of usable energy. [1]"
+    },
+    {
+      "id": "au-02",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Up to four modules can be stacked, for a maximum of 20.8 kWh. [1]"
+    },
+    {
+      "id": "au-03",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "E-204: Lost connection to the inverter. [1]"
+    },
+    {
+      "id": "au-04",
+      "answerable": true,
+      "rank": 3,
+      "hit1": false,
+      "hit5": true,
+      "answer_correct": false,
+      "citation_correct": true,
+      "answer": "A flashing amber light means a warning; check the app for the error code. [1] E-317: Cell voltage imbalance. [3]"
+    },
+    {
+      "id": "au-05",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "The app works with 2.4 GHz Wi-Fi networks only; 5 GHz networks are not supported. [1]"
+    },
+    {
+      "id": "au-06",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "A flashing amber light means a warning; check the app for the error code. [1]"
+    },
+    {
+      "id": "au-07",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "The operating temperature range is -10 °C to 50 °C. [1]"
+    },
+    {
+      "id": "au-08",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Aurora provides a 10-year warranty that guarantees at least 70% of the original capacity after 10 years or 6,000 cycles, whichever comes first. [1] The warranty is void if the battery is opened or installed by a non-certified installer. [1]"
+    },
+    {
+      "id": "au-09",
+      "answerable": true,
+      "rank": 2,
+      "hit1": false,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Firmware updates install automatically between 02:00 and 04:00 when the battery is connected to Wi-Fi. [2]"
+    },
+    {
+      "id": "au-10",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": false,
+      "citation_correct": false,
+      "answer": "I couldn't find that in your documents."
+    },
+    {
+      "id": "au-11",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Backup mode keeps the battery at least 80% full for power cuts. [1]"
+    },
+    {
+      "id": "gc-01",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "Greenleaf Cafe - Frequently Asked Questions Opening hours Greenleaf Cafe is open from 07:30 to 21:00 on weekdays and from 08:30 to 22:00 on weekends. [1]"
+    },
+    {
+      "id": "gc-02",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": true,
+      "citation_correct": true,
+      "answer": "After 9 stamps, your 10th hot drink is free. [1] Loyalty card Collect one stamp for every hot drink. [1]"
+    },
+    {
+      "id": "gc-03",
+      "answerable": true,
+      "rank": 1,
+      "hit1": true,
+      "hit5": true,
+      "answer_correct": false,
+      "citation_correct": false,
+      "answer": "I couldn't find that in your documents."
+    },
+    {
+      "id": "na-01",
+      "answerable": false,
+      "rank": 0,
+      "hit1": false,
+      "hit5": false,
+      "answer_correct": true,
+      "citation_correct": null,
+      "answer": "I couldn't find that in your documents."
+    },
+    {
+      "id": "na-02",
+      "answerable": false,
+      "rank": 0,
+      "hit1": false,
+      "hit5": false,
+      "answer_correct": false,
+      "citation_correct": null,
+      "answer": "## Installation The H5 must be installed by a certified Aurora installer. [2] # Aurora H5 Home Battery - User Guide ## Overview The Aurora H5 stores solar energy during the day so you can use it in the evening or during a power cut. [1]"
+    },
+    {
+      "id": "na-03",
+      "answerable": false,
+      "rank": 0,
+      "hit1": false,
+      "hit5": false,
+      "answer_correct": true,
+      "citation_correct": null,
+      "answer": "I couldn't find that in your documents."
+    }
+  ]
+}

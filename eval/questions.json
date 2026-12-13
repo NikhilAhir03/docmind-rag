@@ -1,0 +1,43 @@
+{
+  "documents": [
+    { "file": "northwind-handbook.pdf", "mime_type": "application/pdf", "name": "Northwind Handbook" },
+    { "file": "aurora-h5-guide.md", "mime_type": "text/markdown", "name": "Aurora H5 Guide" },
+    { "file": "greenleaf-cafe-faq.docx", "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "name": "Greenleaf Cafe FAQ" }
+  ],
+  "questions": [
+    { "id": "hb-01", "question": "How many days of paid annual leave do full-time employees get?", "document": "Northwind Handbook", "page": 2, "evidence": "24 days of paid annual leave", "answer_keywords": ["24"] },
+    { "id": "hb-02", "question": "How many unused leave days can be carried over, and until when?", "document": "Northwind Handbook", "page": 2, "evidence": "carried over", "answer_keywords": ["5", "31 March"] },
+    { "id": "hb-03", "question": "When do I need a doctor's note for sick leave?", "document": "Northwind Handbook", "page": 2, "evidence": "doctor's note", "answer_keywords": ["3"] },
+    { "id": "hb-04", "question": "How long is parental leave for the primary caregiver?", "document": "Northwind Handbook", "page": 2, "evidence": "26 weeks", "answer_keywords": ["26 weeks"] },
+    { "id": "hb-05", "question": "What is the daily meal allowance when travelling in Portugal?", "document": "Northwind Handbook", "page": 3, "evidence": "meal allowance", "answer_keywords": ["EUR 45"] },
+    { "id": "hb-06", "question": "When am I allowed to fly business class?", "document": "Northwind Handbook", "page": 3, "evidence": "Business class", "answer_keywords": ["8 hours"] },
+    { "id": "hb-07", "question": "Within how many days must expenses be submitted?", "document": "Northwind Handbook", "page": 3, "evidence": "within 30 days", "answer_keywords": ["30 days"] },
+    { "id": "hb-08", "question": "Which travel partner should hotel bookings go through?", "document": "Northwind Handbook", "page": 3, "evidence": "Compass Travel", "answer_keywords": ["Compass Travel"] },
+    { "id": "hb-09", "question": "How many days per week can employees work remotely?", "document": "Northwind Handbook", "page": 4, "evidence": "work remotely up to 3 days", "answer_keywords": ["3 days"] },
+    { "id": "hb-10", "question": "What is the home office budget for new employees in India?", "document": "Northwind Handbook", "page": 4, "evidence": "home office budget", "answer_keywords": ["30,000"] },
+    { "id": "hb-11", "question": "How quickly must a lost laptop be reported?", "document": "Northwind Handbook", "page": 4, "evidence": "within 24 hours", "answer_keywords": ["24 hours"] },
+    { "id": "hb-12", "question": "What is required for field tests above 4,000 metres?", "document": "Northwind Handbook", "page": 5, "evidence": "4,000 metres", "answer_keywords": ["guide"] },
+    { "id": "hb-13", "question": "What are the core working hours?", "document": "Northwind Handbook", "page": 1, "evidence": "Core working hours", "answer_keywords": ["10:00", "16:00"] },
+    { "id": "hb-14", "question": "In which cities does Northwind Trails have offices?", "document": "Northwind Handbook", "page": 1, "evidence": "Pune, Bengaluru and Lisbon", "answer_keywords": ["Pune", "Bengaluru", "Lisbon"] },
+
+    { "id": "au-01", "question": "How much usable energy does one Aurora H5 module store?", "document": "Aurora H5 Guide", "page": null, "evidence": "5.2 kWh", "answer_keywords": ["5.2 kWh"] },
+    { "id": "au-02", "question": "What is the maximum capacity if I stack several modules?", "document": "Aurora H5 Guide", "page": null, "evidence": "20.8 kWh", "answer_keywords": ["20.8 kWh"] },
+    { "id": "au-03", "question": "What does error E-204 mean?", "document": "Aurora H5 Guide", "page": null, "evidence": "E-204", "answer_keywords": ["inverter"] },
+    { "id": "au-04", "question": "What should I do about error code E-317?", "document": "Aurora H5 Guide", "page": null, "evidence": "E-317", "answer_keywords": ["24 hours"] },
+    { "id": "au-05", "question": "Does the Aurora app work with 5 GHz Wi-Fi?", "document": "Aurora H5 Guide", "page": null, "evidence": "2.4 GHz", "answer_keywords": ["2.4 GHz"] },
+    { "id": "au-06", "question": "What does a flashing amber light mean?", "document": "Aurora H5 Guide", "page": null, "evidence": "flashing amber", "answer_keywords": ["warning"] },
+    { "id": "au-07", "question": "What is the operating temperature range of the battery?", "document": "Aurora H5 Guide", "page": null, "evidence": "operating temperature", "answer_keywords": ["-10", "50"] },
+    { "id": "au-08", "question": "How long is the battery warranty and what capacity does it guarantee?", "document": "Aurora H5 Guide", "page": null, "evidence": "10-year warranty", "answer_keywords": ["10-year", "70%"] },
+    { "id": "au-09", "question": "When do firmware updates install?", "document": "Aurora H5 Guide", "page": null, "evidence": "Firmware updates", "answer_keywords": ["02:00", "04:00"] },
+    { "id": "au-10", "question": "How much free space is needed around the battery?", "document": "Aurora H5 Guide", "page": null, "evidence": "30 cm", "answer_keywords": ["30 cm"] },
+    { "id": "au-11", "question": "Which operating mode keeps the battery charged for power cuts?", "document": "Aurora H5 Guide", "page": null, "evidence": "Backup mode", "answer_keywords": ["Backup"] },
+
+    { "id": "gc-01", "question": "What time does Greenleaf Cafe open on weekends?", "document": "Greenleaf Cafe FAQ", "page": null, "evidence": "08:30", "answer_keywords": ["08:30"] },
+    { "id": "gc-02", "question": "How many stamps do I need for a free drink?", "document": "Greenleaf Cafe FAQ", "page": null, "evidence": "After 9 stamps", "answer_keywords": ["9"] },
+    { "id": "gc-03", "question": "Can I book a table for a group of four?", "document": "Greenleaf Cafe FAQ", "page": null, "evidence": "groups of 6 or more", "answer_keywords": ["6"] },
+
+    { "id": "na-01", "question": "Who is the CEO of Northwind Trails?", "document": null, "page": null, "evidence": null, "answer_keywords": [] },
+    { "id": "na-02", "question": "What is the price of the Aurora H5 battery?", "document": null, "page": null, "evidence": null, "answer_keywords": [] },
+    { "id": "na-03", "question": "Does Greenleaf Cafe deliver food?", "document": null, "page": null, "evidence": null, "answer_keywords": [] }
+  ]
+}

@@ -1,0 +1,24 @@
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	# API (including streamed answers) goes to Laravel.
+	handle /api/* {
+		reverse_proxy laravel:8000 {
+			# Send each streamed token straight to the browser.
+			flush_interval -1
+		}
+	}
+
+	# Everything else is the React app.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+}
