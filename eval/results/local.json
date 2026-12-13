@@ -7,13 +7,13 @@
     "questions": 31,
     "hit_at_1": 0.8928571428571429,
     "hit_at_5": 1,
-    "mrr": 0.94,
+    "mrr": 0.93,
     "answer_accuracy": 0.8214285714285714,
     "citation_accuracy": 0.9285714285714286,
     "abstention_accuracy": 0.6666666666666666,
-    "avg_latency_ms": 4,
+    "avg_latency_ms": 2,
     "tokens": {
-      "input": 14225,
+      "input": 15957,
       "output": 841
     }
   },
@@ -81,12 +81,12 @@
     {
       "id": "hb-07",
       "answerable": true,
-      "rank": 2,
+      "rank": 5,
       "hit1": false,
       "hit5": true,
       "answer_correct": true,
       "citation_correct": true,
-      "answer": "Expenses and travel Business expenses are reimbursed when submitted in TrailDesk within 30 days of purchase, with a photo of the receipt attached. [2]"
+      "answer": "Expenses and travel Business expenses are reimbursed when submitted in TrailDesk within 30 days of purchase, with a photo of the receipt attached. [5]"
     },
     {
       "id": "hb-08",

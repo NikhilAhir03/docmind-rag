@@ -25,7 +25,7 @@ x-laravel-env: &laravel-env
   AWS_SECRET_ACCESS_KEY: docmind-secret
   AWS_DEFAULT_REGION: us-east-1
   AWS_BUCKET: docmind
-  AWS_ENDPOINT: http://minio:9000
+  AWS_ENDPOINT: http://s3:8333
   AWS_USE_PATH_STYLE_ENDPOINT: "true"
   AI_SERVICE_URL: http://ai:3000
   AI_SERVICE_SECRET: ${AI_SERVICE_SECRET:-local-dev-secret-change-me}
@@ -52,21 +52,17 @@ services:
     image: redis:7-alpine
     ports: ["6379:6379"]
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+  # S3-compatible object storage for uploads (SeaweedFS).
+  s3:
+    image: chrislusf/seaweedfs:latest
+    entrypoint: ["/bin/sh", "/start.sh"]
     environment:
-      MINIO_ROOT_USER: docmind
-      MINIO_ROOT_PASSWORD: docmind-secret
-    ports: ["9000:9000", "9001:9001"]
-    volumes: [miniodata:/data]
-
-  minio-init:
-    image: minio/mc:latest
-    depends_on: [minio]
-    entrypoint: >
-      sh -c "until mc alias set local http://minio:9000 docmind docmind-secret; do sleep 1; done;
-             mc mb --ignore-existing local/docmind"
+      S3_ACCESS_KEY_ID: docmind
+      S3_SECRET_ACCESS_KEY: docmind-secret
+    volumes:
+      - ./infra/seaweedfs/start.sh:/start.sh:ro
+      - s3data:/data
+    ports: ["8333:8333"]
 
   ai:
     build: ./apps/ai
@@ -75,7 +71,7 @@ services:
       DATABASE_URL: postgres://docmind:docmind@postgres:5432/docmind
       AI_SERVICE_SECRET: ${AI_SERVICE_SECRET:-local-dev-secret-change-me}
       STORAGE_DRIVER: s3
-      S3_ENDPOINT: http://minio:9000
+      S3_ENDPOINT: http://s3:8333
       S3_BUCKET: docmind
       S3_ACCESS_KEY_ID: docmind
       S3_SECRET_ACCESS_KEY: docmind-secret
@@ -92,7 +88,7 @@ services:
     ports: ["3000:3000"]
     depends_on:
       postgres: { condition: service_healthy }
-      minio-init: { condition: service_completed_successfully }
+      s3: { condition: service_started }
 
   laravel:
     build: ./apps/laravel
@@ -102,7 +98,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
-      minio-init: { condition: service_completed_successfully }
+      s3: { condition: service_started }
 
   queue:
     build: ./apps/laravel
@@ -134,4 +130,4 @@ services:
 
 volumes:
   pgdata:
-  miniodata:
+  s3data:

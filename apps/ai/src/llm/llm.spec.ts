@@ -1,4 +1,4 @@
-import { buildMessages, retrievalQuery, SYSTEM_PROMPT, type Source } from '../ask/prompt.js';
+import { ANSWER_INSTRUCTION, buildMessages, retrievalQuery, SYSTEM_PROMPT, type Source } from '../ask/prompt.js';
 import { loadConfig } from '../config/app-config.js';
 import { createLlmProvider, LocalExtractiveChat, NOT_FOUND_ANSWER, type LlmEvent } from './llm.js';
 import { readLines, readSseData } from './stream.js';
@@ -38,7 +38,8 @@ describe('prompt', () => {
     const msgs = buildMessages('How much leave?', [source(1, 'You get 24 days.'), source(2, 'Notes.', null)], []);
     expect(msgs[0]).toEqual({ role: 'system', content: SYSTEM_PROMPT });
     expect(msgs.at(-1)!.content).toBe(
-      'SOURCES:\n[1] Handbook, page 1\nYou get 24 days.\n[2] Handbook\nNotes.\n\nQUESTION: How much leave?',
+      'SOURCES:\n[1] Handbook, page 1\nYou get 24 days.\n[2] Handbook\nNotes.\n\nQUESTION: How much leave?\n\n' +
+        ANSWER_INSTRUCTION,
     );
   });
 

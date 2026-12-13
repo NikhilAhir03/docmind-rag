@@ -102,7 +102,10 @@ async function main() {
     const answerable = q.document !== null;
     const rank = answerable ? sources.findIndex((s) => matches(s, q)) + 1 : 0;
     const cited = [...answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
-    const abstained = /couldn.?t find/i.test(answer);
+    // The exact phrase, or a clear equivalent ("not specified in the sources").
+    const abstained =
+      /couldn.?t find|could not find|cannot find|can.?t find/i.test(answer) ||
+      /\bnot (?:specified|mentioned|provided|stated|found|included|available)\b.{0,40}\b(?:sources?|documents?|text)\b/i.test(answer);
 
     rows.push({
       id: q.id,

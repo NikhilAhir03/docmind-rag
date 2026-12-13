@@ -59,7 +59,7 @@ docker compose -f docker-compose.prod.yml restart ai
 ## Operations
 
 - **Logs:** `docker compose -f docker-compose.prod.yml logs -f laravel ai queue`
-- **Backups:** dump Postgres daily (`pg_dump`) and back up the `miniodata` volume, or use a managed
+- **Backups:** dump Postgres daily (`pg_dump`) and back up the `s3data` volume, or use a managed
   S3 bucket by setting `S3_ENDPOINT` and the keys.
 - **Stuck uploads:** the scheduler runs `documents:retry-stale` every 5 minutes.
 - **Costs:** every answer stores its token usage and cost; users see theirs in the top bar and at

@@ -91,7 +91,7 @@ docker compose up --build
 | Web app | http://localhost:5173 |
 | Laravel API | http://localhost:8000/api |
 | AI service health | http://localhost:3000/health |
-| MinIO console | http://localhost:9001 (docmind / docmind-secret) |
+| S3 storage (SeaweedFS) | http://localhost:8333 (keys: docmind / docmind-secret) |
 
 Create an account, upload one of the files in [`eval/corpus`](eval/corpus), and ask a question.
 

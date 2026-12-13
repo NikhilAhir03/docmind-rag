@@ -41,6 +41,7 @@ case "$ROLE" in
     ;;
   *)
     php artisan migrate --force
+    php artisan storage:ensure-bucket
     # Several workers so a long streamed answer doesn't block other requests.
     export PHP_CLI_SERVER_WORKERS=4
     exec php artisan serve --host=0.0.0.0 --port=8000
