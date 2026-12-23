@@ -97,8 +97,8 @@ export class AnthropicChat implements LlmProvider {
         model: this.model,
         system,
         messages: messages.filter((m) => m.role !== 'system'),
+        // No temperature: current Anthropic models reject sampling parameters with a 400.
         max_tokens: opts.maxTokens,
-        temperature: 0.1,
         stream: true,
       }),
     });
