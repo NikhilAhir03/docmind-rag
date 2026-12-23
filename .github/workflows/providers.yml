@@ -120,6 +120,7 @@ jobs:
           EMBEDDING_DIMENSIONS: '1536'
           LLM_PROVIDER: anthropic
           LLM_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          LLM_MAX_TOKENS: '16000' # thinking counts toward the limit
         run: |
           psql -c "CREATE DATABASE eval_anthropic"
           node dist/eval/eval.js --out ../../eval/results/anthropic.json --min-hit5 0.9 --min-answer 0.7

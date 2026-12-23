@@ -85,7 +85,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       provider: llmProvider,
       // Model names change often: set LLM_MODEL from your provider's docs.
       model: env.LLM_MODEL || (llmProvider === 'local' ? 'extractive-v1' : ''),
-      maxTokens: int(env.LLM_MAX_TOKENS, 700),
+      // Anthropic models think before they answer, and that counts toward this limit, so it needs headroom.
+      maxTokens: int(env.LLM_MAX_TOKENS, llmProvider === 'anthropic' ? 16_000 : 700),
     },
     openai: {
       apiKey: env.OPENAI_API_KEY ?? '',
