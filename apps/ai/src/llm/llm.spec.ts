@@ -91,6 +91,22 @@ describe('createLlmProvider', () => {
   });
 });
 
+describe('AnthropicChat', () => {
+  it('sends no temperature and leaves room for thinking', async () => {
+    const config = loadConfig({ LLM_PROVIDER: 'anthropic', LLM_MODEL: 'some-model', ANTHROPIC_API_KEY: 'k' });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"24 days [1]."}}\n\n'),
+    );
+    const { text } = await collect(createLlmProvider(config).stream([{ role: 'user', content: 'q' }], config.llm));
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    fetchMock.mockRestore();
+    expect(text).toBe('24 days [1].');
+    expect(body).not.toHaveProperty('temperature');
+    expect(body.max_tokens).toBe(16_000);
+    expect(loadConfig({ LLM_PROVIDER: 'openai' }).llm.maxTokens).toBe(700);
+  });
+});
+
 describe('stream helpers', () => {
   it('reassembles lines split across network chunks', async () => {
     const lines: string[] = [];
